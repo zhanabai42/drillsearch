@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DrillSearch — подбор буровых супервайзеров</title>
+<style>
+  :root {
+    --oil: #1a1a2e;
+    --deep: #16213e;
+    --steel: #0f3460;
+    --accent: #e94560;
+    --gold: #f5a623;
+    --green: #27ae60;
+    --yellow: #f39c12;
+    --red: #e74c3c;
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #2c3e50;
+    --muted: #7f8c8d;
+    --border: #dde3ec;
+    --shadow: 0 2px 12px rgba(0,0,0,.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+
+  /* ── Header ── */
+  header {
+    background: var(--oil);
+    color: #fff;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,.4);
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 1.2rem; font-weight: 700; }
+  .logo-icon { font-size: 1.6rem; }
+  .mode-toggle { display: flex; background: rgba(255,255,255,.1); border-radius: 24px; overflow: hidden; }
+  .mode-btn {
+    padding: 8px 20px;
+    border: none;
+    background: transparent;
+    color: rgba(255,255,255,.7);
+    cursor: pointer;
+    font-size: .85rem;
+    font-weight: 600;
+    transition: all .2s;
+  }
+  .mode-btn.active { background: var(--accent); color: #fff; border-radius: 24px; }
+
+  /* ── Main layout ── */
+  .page { display: none; }
+  .page.active { display: block; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+
+  /* ── Hero ── */
+  .hero {
+    background: linear-gradient(135deg, var(--deep) 0%, var(--steel) 100%);
+    color: #fff;
+    padding: 60px 24px;
+    text-align: center;
+  }
+  .hero h1 { font-size: 2.4rem; font-weight: 800; margin-bottom: 12px; }
+  .hero p { font-size: 1.1rem; opacity: .85; max-width: 560px; margin: 0 auto 28px; }
+  .badge-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 32px; }
+  .badge {
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: .82rem;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 14px 32px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: 700;
+    transition: all .2s;
+    text-decoration: none;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #c73652; transform: translateY(-1px); }
+  .btn-secondary { background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.3); }
+  .btn-secondary:hover { background: rgba(255,255,255,.25); }
+  .btn-sm { padding: 8px 18px; font-size: .85rem; }
+  .btn-outline {
+    background: transparent;
+    color: var(--steel);
+    border: 2px solid var(--steel);
+  }
+  .btn-outline:hover { background: var(--steel); color: #fff; }
+  .btn-green { background: var(--green); color: #fff; }
+  .btn-green:hover { background: #219a52; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+  }
+  .card-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .section-title { font-size: 1.4rem; font-weight: 700; margin-bottom: 20px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  @media(max-width:768px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+  /* ── Vacancy details ── */
+  .params-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .param-item { text-align: center; padding: 16px 12px; background: var(--bg); border-radius: 10px; }
+  .param-icon { font-size: 1.8rem; margin-bottom: 6px; }
+  .param-label { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .param-value { font-size: .95rem; font-weight: 700; margin-top: 4px; }
+
+  .req-list { list-style: none; }
+  .req-list li { padding: 8px 0; border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; gap: 10px; font-size: .9rem; }
+  .req-list li:last-child { border: none; }
+  .req-list li::before { content: '✓'; color: var(--green); font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+
+  /* ── Self-check ── */
+  .check-list { list-style: none; }
+  .check-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    background: var(--bg);
+    cursor: pointer;
+    transition: background .15s;
+    font-size: .9rem;
+  }
+  .check-item:hover { background: #e8ecf2; }
+  .check-item input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--green); cursor: pointer; flex-shrink: 0; }
+  .check-result { margin-top: 16px; padding: 14px 18px; border-radius: 8px; font-size: .9rem; display: none; }
+  .check-result.show { display: block; }
+  .check-result.good { background: #d5f5e3; color: #1e8449; border-left: 4px solid var(--green); }
+  .check-result.partial { background: #fef9e7; color: #7d6608; border-left: 4px solid var(--yellow); }
+  .check-result.low { background: #fdedec; color: #922b21; border-left: 4px solid var(--red); }
+
+  /* ── Form / steps ── */
+  .steps-indicator { display: flex; align-items: center; gap: 0; margin-bottom: 28px; }
+  .step-dot {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: .85rem;
+    background: var(--border); color: var(--muted);
+    flex-shrink: 0; transition: all .2s;
+  }
+  .step-dot.done { background: var(--green); color: #fff; }
+  .step-dot.active { background: var(--steel); color: #fff; }
+  .step-line { flex: 1; height: 3px; background: var(--border); transition: background .2s; }
+  .step-line.done { background: var(--green); }
+  .step-labels { display: flex; justify-content: space-between; margin-top: 6px; margin-bottom: 20px; }
+  .step-label { font-size: .75rem; color: var(--muted); text-align: center; flex: 1; }
+  .step-label.active { color: var(--steel); font-weight: 600; }
+  .step-panel { display: none; }
+  .step-panel.active { display: block; }
+
+  .form-group { margin-bottom: 18px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media(max-width:600px) { .form-row { grid-template-columns: 1fr; } }
+  label { display: block; font-size: .82rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .4px; }
+  input[type=text], input[type=email], input[type=tel], input[type=number], input[type=date],
+  select, textarea {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-size: .95rem;
+    font-family: inherit;
+    color: var(--text);
+    background: #fff;
+    transition: border .15s;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--steel); }
+  textarea { resize: vertical; min-height: 100px; }
+
+  /* ── Doc upload list ── */
+  .doc-list { list-style: none; }
+  .doc-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    margin-bottom: 10px;
+    transition: border .15s;
+  }
+  .doc-item.uploaded { border-color: var(--green); background: #f0fff5; }
+  .doc-icon { font-size: 1.4rem; flex-shrink: 0; }
+  .doc-info { flex: 1; }
+  .doc-name { font-weight: 600; font-size: .9rem; }
+  .doc-req { font-size: .75rem; color: var(--muted); margin-top: 2px; }
+  .doc-req.required { color: var(--red); }
+  .doc-status { font-size: .8rem; color: var(--green); font-weight: 600; }
+  .upload-btn {
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--steel);
+    transition: all .15s;
+    white-space: nowrap;
+  }
+  .upload-btn:hover { border-color: var(--steel); background: var(--bg); }
+
+  /* ── Ref letters ── */
+  .ref-card {
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 12px;
+    position: relative;
+  }
+  .ref-remove { position: absolute; top: 10px; right: 12px; background: none; border: none; cursor: pointer; color: var(--muted); font-size: 1.1rem; }
+  .ref-remove:hover { color: var(--red); }
+
+  /* ── Progress bar ── */
+  .progress-bar { background: var(--border); border-radius: 10px; height: 10px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 10px; transition: width .4s; }
+  .progress-fill.green { background: var(--green); }
+  .progress-fill.yellow { background: var(--yellow); }
+  .progress-fill.red { background: var(--red); }
+
+  /* ── Funnel (drill visualization) ── */
+  .funnel-track { position: relative; padding-left: 56px; }
+  .funnel-track::before {
+    content: '';
+    position: absolute;
+    left: 22px;
+    top: 16px;
+    bottom: 16px;
+    width: 4px;
+    background: linear-gradient(to bottom, #3498db, #2ecc71, var(--gold), var(--accent), #8e44ad);
+    border-radius: 4px;
+  }
+  .funnel-stage {
+    position: relative;
+    margin-bottom: 20px;
+    padding: 16px 18px;
+    background: var(--card);
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  .funnel-stage::before {
+    content: attr(data-num);
+    position: absolute;
+    left: -44px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: var(--steel);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: .85rem;
+    border: 3px solid var(--bg);
+  }
+  .funnel-stage-title { font-weight: 700; font-size: .95rem; margin-bottom: 6px; }
+  .funnel-tools { font-size: .8rem; color: var(--muted); margin-bottom: 8px; }
+  .conversion-row { display: flex; align-items: center; gap: 10px; }
+  .conversion-bar { flex: 1; background: var(--border); border-radius: 6px; height: 8px; overflow: hidden; }
+  .conversion-fill { height: 100%; border-radius: 6px; }
+  .conversion-label { font-size: .8rem; font-weight: 600; min-width: 40px; text-align: right; }
+
+  /* ── Tables ── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th { background: var(--bg); padding: 10px 14px; text-align: left; font-size: .78rem; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); border-bottom: 2px solid var(--border); }
+  td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:hover td { background: #f8f9fb; }
+  .tag { display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: .74rem; font-weight: 600; margin: 2px; }
+  .tag-blue { background: #d6eaf8; color: #1a5276; }
+  .tag-green { background: #d5f5e3; color: #1e8449; }
+  .tag-yellow { background: #fef9e7; color: #7d6608; }
+  .tag-red { background: #fdedec; color: #922b21; }
+  .tag-gray { background: #f2f3f4; color: #626567; }
+
+  /* ── Score circle ── */
+  .score-circle {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: .9rem;
+    color: #fff;
+    flex-shrink: 0;
+  }
+  .score-high { background: var(--green); }
+  .score-mid { background: var(--yellow); }
+  .score-low { background: var(--red); }
+
+  /* ── Criteria sliders ── */
+  input[type=range] { width: 100%; accent-color: var(--steel); }
+  .range-row { display: flex; align-items: center; gap: 12px; }
+  .range-value { min-width: 28px; text-align: right; font-weight: 700; color: var(--steel); }
+  .query-box {
+    background: #1a1a2e;
+    color: #a8d8a8;
+    border-radius: 8px;
+    padding: 16px;
+    font-family: 'Courier New', monospace;
+    font-size: .82rem;
+    white-space: pre-wrap;
+    word-break: break-all;
+    line-height: 1.6;
+    min-height: 80px;
+  }
+  .query-label { font-size: .78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; letter-spacing: .5px; }
+
+  /* ── Interview ── */
+  .slot-list { list-style: none; }
+  .slot-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .slot-item:hover { border-color: var(--steel); }
+  .slot-item.selected { border-color: var(--steel); background: #eaf2fb; }
+  .slot-time { font-weight: 700; }
+  .slot-platform { font-size: .82rem; color: var(--muted); }
+  .video-q-item {
+    padding: 16px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    margin-bottom: 12px;
+    display: none;
+  }
+  .video-q-item.active { display: block; border-color: var(--steel); }
+  .q-text { font-weight: 600; margin-bottom: 12px; }
+  .video-preview { width: 100%; max-width: 420px; border-radius: 8px; background: #000; aspect-ratio: 16/9; display: block; }
+  .rec-controls { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .rec-indicator { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; font-weight: 600; color: var(--red); }
+  .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: blink 1s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* ── Success screen ── */
+  .success-screen { text-align: center; padding: 48px 24px; }
+  .success-icon { font-size: 4rem; margin-bottom: 16px; }
+  .success-screen h2 { font-size: 1.8rem; margin-bottom: 10px; }
+  .success-screen p { color: var(--muted); max-width: 440px; margin: 0 auto 24px; }
+
+  /* ── Nav tabs ── */
+  .tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--border); margin-bottom: 24px; }
+  .tab {
+    padding: 10px 20px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: .9rem;
+    font-weight: 600;
+    color: var(--muted);
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    transition: all .15s;
+  }
+  .tab.active { color: var(--steel); border-bottom-color: var(--steel); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Misc ── */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+  .muted { color: var(--muted); font-size: .85rem; }
+  .flex { display: flex; }
+  .flex-between { display: flex; justify-content: space-between; align-items: center; }
+  .gap-8 { gap: 8px; }
+  .gap-12 { gap: 12px; }
+  .mb-16 { margin-bottom: 16px; }
+  .mb-24 { margin-bottom: 24px; }
+  .mt-16 { margin-top: 16px; }
+  .mt-24 { margin-top: 24px; }
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: #2c3e50; color: #fff;
+    padding: 12px 20px; border-radius: 8px;
+    font-size: .9rem; box-shadow: 0 4px 16px rgba(0,0,0,.3);
+    transform: translateY(100px); opacity: 0;
+    transition: all .3s; z-index: 999;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .alert {
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: .88rem;
+    margin-bottom: 12px;
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  .alert-warn { background: #fef9e7; border-left: 4px solid var(--yellow); color: #7d6608; }
+  .alert-info { background: #eaf4fb; border-left: 4px solid #3498db; color: #1a5276; }
+  .alert-ok { background: #d5f5e3; border-left: 4px solid var(--green); color: #1e8449; }
+  .alert-err { background: #fdedec; border-left: 4px solid var(--red); color: #922b21; }
+
+  .status-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 20px; font-size: .78rem; font-weight: 700; }
+  .status-full { background: #d5f5e3; color: #1e8449; }
+  .status-partial { background: #fef9e7; color: #7d6608; }
+  .status-exp { background: #fdedec; color: #922b21; }
+
+  /* header right area */
+  .header-right { display: flex; align-items: center; gap: 16px; }
+
+  /* recruiter tabs */
+  .rec-section { margin-bottom: 32px; }
+
+  /* flag */
+  .flag-red { color: var(--red); font-weight: 700; }
+  .flag-yellow { color: var(--yellow); font-weight: 700; }
+  .flag-green { color: var(--green); font-weight: 700; }
+
+  /* checkbox row */
+  .checkbox-row { display: flex; align-items: center; gap: 10px; font-size: .9rem; cursor: pointer; }
+  .checkbox-row input { width: 16px; height: 16px; accent-color: var(--steel); cursor: pointer; }
+
+  /* select-group */
+  .check-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .check-chip {
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1.5px solid var(--border);
+    font-size: .82rem;
+    cursor: pointer;
+    transition: all .15s;
+    user-select: none;
+  }
+  .check-chip.selected { background: var(--steel); color: #fff; border-color: var(--steel); }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header>
+  <div class="logo">
+    <span class="logo-icon">⛏️</span>
+    <span>DrillSearch</span>
+  </div>
+  <div class="header-right">
+    <div class="mode-toggle">
+      <button class="mode-btn active" id="btnCandidate" onclick="setMode('candidate')">👤 Я кандидат</button>
+      <button class="mode-btn" id="btnRecruiter" onclick="setMode('recruiter')">🔍 Я рекрутер</button>
+    </div>
+  </div>
+</header>
+
+<!-- ─────────────────────────────────────────────────────────────
+     CANDIDATE PAGES
+───────────────────────────────────────────────────────────────── -->
+<div id="pageCandidate" class="page active">
+
+  <!-- Hero -->
+  <div class="hero">
+    <h1>Буровой супервайзер</h1>
+    <p>Месторождения Казахстана · Вахта 28/28 · Конкурентная компенсация</p>
+    <div class="badge-row">
+      <div class="badge">📍 Атырауская / Мангистауская обл.</div>
+      <div class="badge">🛢️ Нефтяные месторождения РК</div>
+      <div class="badge">✈️ Перелёт за счёт компании</div>
+      <div class="badge">🏥 ДМС + страховка</div>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="showSection('vacancy')">📄 Смотреть вакансию</button>
+      <button class="btn btn-secondary" onclick="showSection('apply')">✉️ Откликнуться сейчас</button>
+    </div>
+  </div>
+
+  <!-- Candidate sections -->
+  <div class="container">
+
+    <!-- VACANCY -->
+    <div id="secVacancy">
+      <div class="params-grid mb-24">
+        <div class="param-item">
+          <div class="param-icon">📍</div>
+          <div class="param-label">Локация</div>
+          <div class="param-value">Атырауская обл.</div>
+        </div>
+        <div class="param-item">
+          <div class="param-icon">📅</div>
+          <div class="param-label">График</div>
+          <div class="param-value">Вахта 28/28</div>
+        </div>
+        <div class="param-item">
+          <div class="param-icon">⏱️</div>
+          <div class="param-label">Опыт</div>
+          <div class="param-value">от 7 лет</div>
+        </div>
+        <div class="param-item">
+          <div class="param-icon">🇬🇧</div>
+          <div class="param-label">Английский</div>
+          <div class="param-value">Upper-Intermediate+</div>
+        </div>
+        <div class="param-item">
+          <div class="param-icon">💰</div>
+          <div class="param-label">Доход</div>
+          <div class="param-value">от $8 000/мес</div>
+        </div>
+      </div>
+
+      <div class="grid-2 mb-24">
+        <div class="card">
+          <div class="card-title">📋 Обязанности</div>
+          <ul class="req-list">
+            <li>Технический надзор за процессом бурения на скважине</li>
+            <li>Координация буровой бригады и подрядчиков</li>
+            <li>Контроль соблюдения программы бурения и геологических задач</li>
+            <li>Управление рисками и реагирование на внештатные ситуации</li>
+            <li>Ведение технической отчётности и отчётности по HSSE</li>
+            <li>Взаимодействие с технологической службой заказчика</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">✅ Требования</div>
+          <ul class="req-list">
+            <li>Опыт работы на буровых установках от 7 лет</li>
+            <li>Опыт работы на месторождениях Казахстана (Тенгиз / Кашаган / Карачаганак)</li>
+            <li>Действующий сертификат IWCF или IADC WellSharp</li>
+            <li>Английский язык — Upper-Intermediate и выше</li>
+            <li>Готовность к вахтовому методу работы</li>
+            <li>Действующая медицинская справка для работы на объектах</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card mb-24">
+        <div class="card-title">🏆 Условия работы</div>
+        <div class="grid-3">
+          <div class="param-item"><div class="param-icon">✈️</div><div class="param-label">Перелёт</div><div class="param-value">За счёт компании</div></div>
+          <div class="param-item"><div class="param-icon">🏠</div><div class="param-label">Проживание</div><div class="param-value">Кэмп компании</div></div>
+          <div class="param-item"><div class="param-icon">🍽️</div><div class="param-label">Питание</div><div class="param-value">Включено</div></div>
+          <div class="param-item"><div class="param-icon">🏥</div><div class="param-label">Страховка</div><div class="param-value">ДМС + несчастный случай</div></div>
+          <div class="param-item"><div class="param-icon">📱</div><div class="param-label">Связь</div><div class="param-value">Корп. телефон</div></div>
+          <div class="param-item"><div class="param-icon">💳</div><div class="param-label">Выплаты</div><div class="param-value">Ежемесячно, USD</div></div>
+        </div>
+      </div>
+
+      <!-- Self-check -->
+      <div class="card mb-24">
+        <div class="card-title">🎯 Самопроверка — подхожу ли я?</div>
+        <p class="muted mb-16">Отметьте пункты, которые соответствуют вашему опыту. Это не отборочный тест — просто помогает понять свои шансы.</p>
+        <ul class="check-list" id="selfCheckList">
+          <li class="check-item" onclick="toggleCheck(0)">
+            <input type="checkbox" id="sc0"><span>Опыт работы на буровой установке от 7 лет</span>
+          </li>
+          <li class="check-item" onclick="toggleCheck(1)">
+            <input type="checkbox" id="sc1"><span>Работал на месторождениях Казахстана (Тенгиз, Кашаган, Карачаганак, НКОК и др.)</span>
+          </li>
+          <li class="check-item" onclick="toggleCheck(2)">
+            <input type="checkbox" id="sc2"><span>Действующий сертификат IWCF или IADC WellSharp (не истёк)</span>
+          </li>
+          <li class="check-item" onclick="toggleCheck(3)">
+            <input type="checkbox" id="sc3"><span>Английский язык — могу вести переговоры с экспатами и читать техническую документацию</span>
+          </li>
+          <li class="check-item" onclick="toggleCheck(4)">
+            <input type="checkbox" id="sc4"><span>Готов работать вахтовым методом 28/28</span>
+          </li>
+        </ul>
+        <div id="checkResult" class="check-result"></div>
+        <button class="btn btn-outline btn-sm mt-16" onclick="evalSelfCheck()">Оценить мои шансы</button>
+      </div>
+
+      <div style="text-align:center;margin-top:8px;">
+        <button class="btn btn-primary" style="font-size:1.05rem;padding:16px 40px;" onclick="showSection('apply')">
+          ✉️ Откликнуться на вакансию
+        </button>
+      </div>
+    </div>
+
+    <!-- APPLY FORM -->
+    <div id="secApply" style="display:none; max-width:680px; margin:0 auto;">
+      <div class="flex-between mb-24">
+        <div class="section-title" style="margin:0;">Отклик на вакансию</div>
+        <button onclick="showSection('vacancy')" class="btn btn-outline btn-sm">← Назад к вакансии</button>
+      </div>
+
+      <!-- Step indicator -->
+      <div class="steps-indicator">
+        <div class="step-dot active" id="sd0">1</div>
+        <div class="step-line" id="sl0"></div>
+        <div class="step-dot" id="sd1">2</div>
+        <div class="step-line" id="sl1"></div>
+        <div class="step-dot" id="sd2">3</div>
+      </div>
+      <div class="step-labels">
+        <span class="step-label active" id="slbl0">Контакты</span>
+        <span class="step-label" id="slbl1">Документы</span>
+        <span class="step-label" id="slbl2">О себе</span>
+      </div>
+
+      <!-- Step 1: Contacts -->
+      <div class="step-panel active" id="step0">
+        <div class="card">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Имя *</label>
+              <input type="text" id="fName" placeholder="Иван Иванов">
+            </div>
+            <div class="form-group">
+              <label>Телефон *</label>
+              <input type="tel" id="fPhone" placeholder="+7 777 000 0000">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Email *</label>
+              <input type="email" id="fEmail" placeholder="ivan@example.com">
+            </div>
+            <div class="form-group">
+              <label>Город проживания</label>
+              <input type="text" id="fCity" placeholder="Атырау">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Общий опыт работы на буровой (лет) *</label>
+            <input type="number" id="fExp" placeholder="7" min="0" max="50">
+          </div>
+          <div class="form-group">
+            <label>Telegram / WhatsApp (необязательно)</label>
+            <input type="text" id="fMessenger" placeholder="@username или номер">
+          </div>
+          <div style="text-align:right;margin-top:8px;">
+            <button class="btn btn-primary" onclick="goStep(1)">Далее: Документы →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2: Documents -->
+      <div class="step-panel" id="step1">
+        <div class="card mb-16">
+          <div class="card-title">📁 Документы и сертификаты</div>
+          <p class="muted mb-16">Загрузите документы. Обязательные помечены красным.</p>
+          <ul class="doc-list" id="docUploadList"></ul>
+        </div>
+
+        <div class="card mb-16">
+          <div class="card-title">📨 Рекомендательные письма</div>
+          <p class="muted mb-16">Приложите рекомендации от предыдущих работодателей или укажите контакт рекомендателя для устного подтверждения.</p>
+          <div id="refLettersList"></div>
+          <button class="btn btn-outline btn-sm" onclick="addRefLetter()">+ Добавить рекомендацию</button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;margin-top:8px;">
+          <button class="btn btn-outline btn-sm" onclick="goStep(0)">← Назад</button>
+          <button class="btn btn-primary" onclick="goStep(2)">Далее: О себе →</button>
+        </div>
+      </div>
+
+      <!-- Step 3: About -->
+      <div class="step-panel" id="step2">
+        <div class="card">
+          <div class="card-title">📝 Расскажите о себе</div>
+          <div class="form-group">
+            <label>Опыт работы на месторождениях Казахстана *</label>
+            <textarea id="fAbout" rows="6" placeholder="Опишите, на каких месторождениях работали, в качестве кого, как долго. Упомяните конкретные проекты или достижения, которые считаете важными."></textarea>
+          </div>
+          <div class="form-group">
+            <label>Когда вы готовы приступить к работе?</label>
+            <select id="fReadiness">
+              <option value="">Выберите вариант</option>
+              <option>Немедленно (не на вахте)</option>
+              <option>После текущей вахты (через 2-4 недели)</option>
+              <option>После 1-2 месяцев</option>
+              <option>Уточняется</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Желаемая компенсация (USD/мес, необязательно)</label>
+            <input type="text" id="fSalary" placeholder="например: от 9000">
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:8px;">
+            <button class="btn btn-outline btn-sm" onclick="goStep(1)">← Назад</button>
+            <button class="btn btn-primary" onclick="submitApplication()">Отправить заявку ✓</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUCCESS + INTERVIEW -->
+    <div id="secSuccess" style="display:none;">
+      <div class="success-screen">
+        <div class="success-icon">✅</div>
+        <h2>Заявка отправлена!</h2>
+        <p>Спасибо, <strong id="succName"></strong>! Ваша заявка получена. Рекрутер свяжется с вами в течение 2 рабочих дней.</p>
+        <button class="btn btn-primary" onclick="showSection('interview')">🎙️ Пройти собеседование онлайн</button>
+      </div>
+    </div>
+
+    <!-- INTERVIEW (candidate) -->
+    <div id="secInterview" style="display:none; max-width:720px; margin:0 auto;">
+      <div class="section-title">🎙️ Онлайн-собеседование</div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('interviewTabs','itLive',this)">📅 Живое интервью</button>
+        <button class="tab" onclick="switchTab('interviewTabs','itAsync',this)">📹 Видео-ответы</button>
+      </div>
+
+      <div id="interviewTabs">
+        <!-- Live -->
+        <div class="tab-panel active" id="itLive">
+          <div class="card">
+            <div class="card-title">📅 Выберите удобный слот</div>
+            <p class="muted mb-16">Выберите время — рекрутер пришлёт ссылку на встречу.</p>
+            <ul class="slot-list" id="candidateSlots"></ul>
+            <div id="slotConfirm" style="display:none;" class="alert alert-ok mt-16">
+              ✅ Вы выбрали слот. Ссылка на встречу: <strong id="meetingLink"></strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Async -->
+        <div class="tab-panel" id="itAsync">
+          <div class="card">
+            <div class="card-title">📹 Видео-ответы</div>
+            <p class="muted mb-16">Запишите ответ на каждый вопрос. Можно пересмотреть и переснять перед переходом к следующему.</p>
+            <div id="asyncQuestionArea"></div>
+            <div id="asyncDone" style="display:none;" class="alert alert-ok">
+              ✅ Все ответы записаны! Рекрутер их получит после окончания сессии.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /container candidate -->
+</div><!-- /pageCandidate -->
+
+
+<!-- ─────────────────────────────────────────────────────────────
+     RECRUITER PAGES
+───────────────────────────────────────────────────────────────── -->
+<div id="pageRecruiter" class="page">
+  <div class="container">
+    <div class="tabs" style="margin-bottom:28px;">
+      <button class="tab active" onclick="switchTab('recTabs','rtSearch',this)">🔍 Поиск</button>
+      <button class="tab" onclick="switchTab('recTabs','rtFunnel',this)">📊 Воронка</button>
+      <button class="tab" onclick="switchTab('recTabs','rtDocs',this)">📁 Документы</button>
+      <button class="tab" onclick="switchTab('recTabs','rtInterview',this)">🎙️ Собеседования</button>
+    </div>
+
+    <div id="recTabs">
+
+      <!-- ── SEARCH ── -->
+      <div class="tab-panel active" id="rtSearch">
+        <div class="grid-2 mb-24">
+          <div class="card">
+            <div class="card-title">⚙️ Критерии поиска</div>
+
+            <div class="form-group">
+              <label>Должность</label>
+              <select id="cPosition">
+                <option>Буровой супервайзер</option>
+                <option>Старший буровой супервайзер</option>
+                <option>Бурильщик / Toolpusher</option>
+                <option>Drilling Engineer</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Мин. опыт (лет): <span id="expValDisplay">7</span></label>
+              <div class="range-row">
+                <input type="range" id="cExpRange" min="3" max="20" value="7" oninput="updateExpVal()">
+                <span class="range-value" id="expValR">7</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Уровень английского</label>
+              <select id="cEnglish">
+                <option>Upper-Intermediate (B2)</option>
+                <option>Advanced (C1)</option>
+                <option>Intermediate (B1)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Обязательный опыт в РК</label>
+              <div class="check-group" id="rkFields">
+                <span class="check-chip selected" onclick="toggleChip(this)">Тенгиз</span>
+                <span class="check-chip selected" onclick="toggleChip(this)">Кашаган</span>
+                <span class="check-chip selected" onclick="toggleChip(this)">Карачаганак</span>
+                <span class="check-chip" onclick="toggleChip(this)">Любое РК</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Обязательные сертификаты</label>
+              <div class="check-group" id="certGroup">
+                <span class="check-chip selected" onclick="toggleChip(this)">IWCF</span>
+                <span class="check-chip selected" onclick="toggleChip(this)">IADC WellSharp</span>
+                <span class="check-chip" onclick="toggleChip(this)">H₂S Awareness</span>
+                <span class="check-chip" onclick="toggleChip(this)">HUET</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Тип месторождения</label>
+              <select id="cField">
+                <option>Onshore (наземное)</option>
+                <option>Offshore (морское)</option>
+                <option>Любое</option>
+              </select>
+            </div>
+
+            <button class="btn btn-primary btn-sm" style="width:100%;" onclick="generateQueries()">⚡ Сгенерировать запросы</button>
+          </div>
+
+          <div>
+            <div class="card mb-16">
+              <div class="query-label">LinkedIn Boolean Search</div>
+              <div class="query-box" id="queryLinkedIn">Заполните критерии и нажмите «Сгенерировать»</div>
+              <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                <button class="btn btn-outline btn-sm" onclick="copyQuery('queryLinkedIn')">📋 Скопировать</button>
+                <button class="btn btn-outline btn-sm" onclick="window.open('https://www.linkedin.com/search/results/people/','_blank')">↗ LinkedIn</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="query-label">HeadHunter (hh.kz) запрос</div>
+              <div class="query-box" id="queryHH">Заполните критерии и нажмите «Сгенерировать»</div>
+              <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                <button class="btn btn-outline btn-sm" onclick="copyQuery('queryHH')">📋 Скопировать</button>
+                <button class="btn btn-outline btn-sm" onclick="window.open('https://hh.kz/search/resume','_blank')">↗ hh.kz</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Candidate table -->
+        <div class="card">
+          <div class="flex-between mb-16">
+            <div class="card-title" style="margin:0;">👥 Кандидаты в базе</div>
+            <button class="btn btn-green btn-sm" onclick="addDemoCandidate()">+ Добавить из поиска</button>
+          </div>
+          <div class="table-wrap">
+            <table id="candidateTable">
+              <thead>
+                <tr>
+                  <th>Скор</th>
+                  <th>Кандидат</th>
+                  <th>Источник</th>
+                  <th>Опыт</th>
+                  <th>Сертификаты</th>
+                  <th>Этап</th>
+                  <th>Действие</th>
+                </tr>
+              </thead>
+              <tbody id="candidateTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── FUNNEL ── -->
+      <div class="tab-panel" id="rtFunnel">
+        <div class="section-title">📊 Воронка подбора — Буровой супервайзер</div>
+        <div class="grid-2">
+          <div>
+            <div class="funnel-track" id="funnelTrack"></div>
+          </div>
+          <div>
+            <div class="card mb-16">
+              <div class="card-title">📈 Сводка этапов</div>
+              <table>
+                <thead><tr><th>Этап</th><th>Всего</th><th>Активных</th><th>%</th></tr></thead>
+                <tbody id="funnelSummary"></tbody>
+              </table>
+            </div>
+            <div class="card">
+              <div class="card-title">💡 Рекомендации</div>
+              <ul class="req-list" style="font-size:.85rem;">
+                <li>На этапе 2 самый большой отсев — уточните требования по English на этапе 1</li>
+                <li>Среднее время на этапе 3 (тех. интервью) — 4 дня, можно сократить до 2</li>
+                <li>Конверсия в оффер: 8% — соответствует нишевому рынку</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── DOCS ── -->
+      <div class="tab-panel" id="rtDocs">
+        <div class="flex-between mb-20">
+          <div class="section-title" style="margin:0;">📁 Пакеты документов кандидатов</div>
+          <div class="flex gap-8">
+            <button class="btn btn-outline btn-sm" onclick="filterDocs('all')">Все</button>
+            <button class="btn btn-outline btn-sm" onclick="filterDocs('full')">Полные</button>
+            <button class="btn btn-outline btn-sm" onclick="filterDocs('partial')">Неполные</button>
+            <button class="btn btn-outline btn-sm" onclick="filterDocs('exp')">Истекают</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Кандидат</th>
+                  <th>Комплектность</th>
+                  <th>Прогресс</th>
+                  <th>Рекомендации</th>
+                  <th>Срок действия</th>
+                  <th>Статус</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="docTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── INTERVIEW (recruiter) ── -->
+      <div class="tab-panel" id="rtInterview">
+        <div class="section-title">🎙️ Управление собеседованиями</div>
+        <div class="grid-2 mb-24">
+          <!-- Live slots -->
+          <div class="card">
+            <div class="card-title">📅 Слоты живого интервью</div>
+            <div id="slotEditorList"></div>
+            <button class="btn btn-outline btn-sm mt-16" onclick="addSlot()">+ Добавить слот</button>
+            <hr class="divider">
+            <div class="form-group">
+              <label>Платформа</label>
+              <select id="rPlatform">
+                <option>Zoom</option>
+                <option>Google Meet</option>
+                <option>Microsoft Teams</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Ссылка на встречу</label>
+              <input type="text" id="rMeetLink" placeholder="https://zoom.us/j/...">
+            </div>
+            <button class="btn btn-green btn-sm" onclick="saveSlots()">Сохранить слоты</button>
+          </div>
+
+          <!-- Async questions -->
+          <div class="card">
+            <div class="card-title">📹 Вопросы для видео-интервью</div>
+            <div id="asyncQEditor"></div>
+            <button class="btn btn-outline btn-sm mt-16" onclick="addAsyncQ()">+ Добавить вопрос</button>
+            <button class="btn btn-green btn-sm mt-16" style="margin-left:8px;" onclick="saveAsyncQs()">Сохранить вопросы</button>
+          </div>
+        </div>
+
+        <!-- Status table -->
+        <div class="card">
+          <div class="card-title">📊 Статус собеседований</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Кандидат</th>
+                  <th>Формат</th>
+                  <th>Статус</th>
+                  <th>Слот / Ответы</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="interviewStatusBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /recTabs -->
+  </div><!-- /container recruiter -->
+</div><!-- /pageRecruiter -->
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── Storage ───────────────────────────────────────────────────
+const storage = {
+  _d: {},
+  get(k){ return this._d[k] ?? null; },
+  set(k,v){ this._d[k] = v; },
+};
+
+// ─── Mode switch ────────────────────────────────────────────────
+function setMode(m) {
+  document.getElementById('pageCandidate').classList.toggle('active', m==='candidate');
+  document.getElementById('pageRecruiter').classList.toggle('active', m==='recruiter');
+  document.getElementById('btnCandidate').classList.toggle('active', m==='candidate');
+  document.getElementById('btnRecruiter').classList.toggle('active', m==='recruiter');
+  if (m==='recruiter') { renderRecruiterData(); }
+}
+
+// ─── Toast ──────────────────────────────────────────────────────
+function showToast(msg, dur=2800) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), dur);
+}
+
+// ─── Tabs ───────────────────────────────────────────────────────
+function switchTab(containerId, panelId, btn) {
+  const c = document.getElementById(containerId);
+  c.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  const panels = c.querySelectorAll('.tab-panel');
+  document.getElementById(panelId).classList.add('active');
+  btn.closest('.tabs').querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ─── Candidate sections ─────────────────────────────────────────
+function showSection(s) {
+  ['secVacancy','secApply','secSuccess','secInterview'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.style.display='none';
+  });
+  const sec = document.getElementById('sec'+s.charAt(0).toUpperCase()+s.slice(1));
+  if(sec) sec.style.display='block';
+}
+
+// ─── Self-check ──────────────────────────────────────────────────
+const checks = [false,false,false,false,false];
+function toggleCheck(i) {
+  checks[i] = !checks[i];
+  document.getElementById('sc'+i).checked = checks[i];
+}
+function evalSelfCheck() {
+  const score = checks.filter(Boolean).length;
+  const el = document.getElementById('checkResult');
+  el.classList.add('show');
+  el.classList.remove('good','partial','low');
+  if(score===5) {
+    el.className='check-result show good';
+    el.innerHTML='✅ <strong>Отлично!</strong> Вы соответствуете всем ключевым требованиям. Рекомендуем откликнуться — ваши шансы высокие.';
+  } else if(score>=3) {
+    el.className='check-result show partial';
+    el.innerHTML=`⚠️ <strong>Частичное соответствие (${score}/5).</strong> Вы подходите по большинству критериев. Рекомендуем всё равно откликнуться и описать свой опыт подробнее.`;
+  } else {
+    el.className='check-result show low';
+    el.innerHTML=`📋 <strong>Соответствие по ${score} из 5 критериев.</strong> Возможно, для данной позиции требуется больше опыта. Но вы можете оставить заявку — рекрутер рассмотрит её индивидуально.`;
+  }
+}
+
+// ─── Application form ────────────────────────────────────────────
+let currentStep = 0;
+const STEPS = 3;
+
+const DOCS = [
+  { id:'cv', name:'Резюме / CV', icon:'📄', required:true },
+  { id:'passport', name:'Паспорт', icon:'🛂', required:true, hasExpiry:true },
+  { id:'iwcf', name:'Сертификат IWCF', icon:'🏅', required:true, hasExpiry:true },
+  { id:'iadc', name:'Сертификат IADC WellSharp', icon:'🏅', required:false, hasExpiry:true },
+  { id:'h2s', name:'H₂S Awareness', icon:'⚠️', required:false, hasExpiry:true },
+  { id:'huet', name:'HUET', icon:'🚁', required:false, hasExpiry:true },
+  { id:'medical', name:'Медицинская справка', icon:'🏥', required:true, hasExpiry:true },
+  { id:'diploma', name:'Диплом / Квалификация', icon:'🎓', required:false },
+];
+const uploadedDocs = {};
+let refLetters = [];
+
+function buildDocList() {
+  const ul = document.getElementById('docUploadList');
+  ul.innerHTML = '';
+  DOCS.forEach(doc => {
+    const uploaded = uploadedDocs[doc.id];
+    const li = document.createElement('li');
+    li.className = 'doc-item' + (uploaded ? ' uploaded' : '');
+    li.id = 'docItem_'+doc.id;
+    li.innerHTML = `
+      <span class="doc-icon">${doc.icon}</span>
+      <div class="doc-info">
+        <div class="doc-name">${doc.name}</div>
+        <div class="doc-req ${doc.required?'required':''}">${doc.required?'Обязателен':'По возможности'}</div>
+      </div>
+      ${uploaded ? `<span class="doc-status">✓ ${uploaded}</span>` : ''}
+      <label class="upload-btn" style="cursor:pointer;">
+        ${uploaded?'Заменить':'Загрузить'}
+        <input type="file" style="display:none" onchange="handleDocUpload('${doc.id}', this)" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+      </label>
+    `;
+    ul.appendChild(li);
+  });
+}
+buildDocList();
+
+function handleDocUpload(docId, input) {
+  if(!input.files.length) return;
+  uploadedDocs[docId] = input.files[0].name;
+  buildDocList();
+  showToast('📎 ' + input.files[0].name + ' загружен');
+}
+
+let refCount = 0;
+function addRefLetter() {
+  refCount++;
+  const id = 'ref_'+refCount;
+  refLetters.push(id);
+  const container = document.getElementById('refLettersList');
+  const div = document.createElement('div');
+  div.className = 'ref-card';
+  div.id = id;
+  div.innerHTML = `
+    <button class="ref-remove" onclick="removeRef('${id}')">✕</button>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Имя рекомендателя</label>
+        <input type="text" placeholder="Джон Смит">
+      </div>
+      <div class="form-group">
+        <label>Должность / Компания</label>
+        <input type="text" placeholder="Drilling Manager, KazMunayGas">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Контакт (телефон / email)</label>
+        <input type="text" placeholder="+7 777 ...">
+      </div>
+      <div class="form-group">
+        <label>Письмо (если есть)</label>
+        <input type="file" accept=".pdf,.docx,.jpg">
+      </div>
+    </div>
+    <label class="checkbox-row" style="margin-top:4px;">
+      <input type="checkbox"><span>Письма нет — только устный контакт</span>
+    </label>
+  `;
+  container.appendChild(div);
+}
+function removeRef(id) {
+  const el = document.getElementById(id);
+  if(el) el.remove();
+  refLetters = refLetters.filter(r=>r!==id);
+}
+
+function goStep(n) {
+  if(n===1) {
+    if(!document.getElementById('fName').value.trim()) { showToast('⚠️ Укажите имя'); return; }
+    if(!document.getElementById('fEmail').value.trim()) { showToast('⚠️ Укажите email'); return; }
+    if(!document.getElementById('fPhone').value.trim()) { showToast('⚠️ Укажите телефон'); return; }
+  }
+  document.getElementById('step'+currentStep).classList.remove('active');
+  currentStep = n;
+  document.getElementById('step'+currentStep).classList.add('active');
+  updateStepIndicator();
+}
+
+function updateStepIndicator() {
+  for(let i=0;i<STEPS;i++){
+    const dot = document.getElementById('sd'+i);
+    dot.classList.remove('active','done');
+    if(i<currentStep) dot.classList.add('done');
+    else if(i===currentStep) dot.classList.add('active');
+
+    const lbl = document.getElementById('slbl'+i);
+    if(lbl){
+      lbl.classList.toggle('active', i===currentStep);
+    }
+    if(i<STEPS-1){
+      document.getElementById('sl'+i).classList.toggle('done', i<currentStep);
+    }
+  }
+}
+
+function submitApplication() {
+  const about = document.getElementById('fAbout').value.trim();
+  if(!about) { showToast('⚠️ Опишите свой опыт'); return; }
+  const name = document.getElementById('fName').value.trim();
+  storage.set('applicantName', name);
+
+  // save docs snapshot
+  const docSnap = DOCS.map(d=>({...d, uploaded:!!uploadedDocs[d.id], filename:uploadedDocs[d.id]||null}));
+  storage.set('docPackage', docSnap);
+  storage.set('refCount', refLetters.length);
+
+  document.getElementById('secApply').style.display='none';
+  document.getElementById('secSuccess').style.display='block';
+  document.getElementById('succName').textContent = name || 'кандидат';
+  buildInterviewScreen();
+}
+
+// ─── Interview (candidate) ───────────────────────────────────────
+function buildInterviewScreen() {
+  // Slots
+  const slots = storage.get('recruiterSlots') || [
+    {date:'2026-07-07', time:'10:00', platform:'Zoom', link:'https://zoom.us/j/123456'},
+    {date:'2026-07-08', time:'14:00', platform:'Google Meet', link:'https://meet.google.com/abc-defg-hij'},
+    {date:'2026-07-09', time:'11:00', platform:'Zoom', link:'https://zoom.us/j/789012'},
+  ];
+  const ul = document.getElementById('candidateSlots');
+  ul.innerHTML = '';
+  slots.forEach((s,i) => {
+    const li = document.createElement('li');
+    li.className = 'slot-item';
+    li.innerHTML = `
+      <div>
+        <div class="slot-time">${s.date} · ${s.time}</div>
+        <div class="slot-platform">${s.platform}</div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="selectSlot(${i})">Выбрать</button>
+    `;
+    ul.appendChild(li);
+  });
+  storage.set('availableSlots', slots);
+
+  // Async questions
+  const qs = storage.get('asyncQuestions') || [
+    'Расскажите о самой сложной ситуации потери циркуляции, которую вы решали на скважине.',
+    'Как вы координируете работу буровой бригады при нештатной ситуации H₂S?',
+    'Опишите ваш опыт работы с системой управления бурением (MWD/LWD).',
+  ];
+  storage.set('asyncQuestions', qs);
+  buildAsyncQuestions(qs);
+}
+
+function selectSlot(i) {
+  document.querySelectorAll('.slot-item').forEach(el=>el.classList.remove('selected'));
+  document.querySelectorAll('.slot-item')[i].classList.add('selected');
+  const slots = storage.get('availableSlots') || [];
+  const s = slots[i];
+  document.getElementById('slotConfirm').style.display='block';
+  document.getElementById('meetingLink').textContent = s ? s.link : '';
+  showToast('✅ Слот выбран: ' + (s?.date||'') + ' ' + (s?.time||''));
+}
+
+// Async video recording
+let currentQ = 0;
+let mediaRecorder = null;
+let recordedChunks = [];
+let asyncAnswers = [];
+
+function buildAsyncQuestions(qs) {
+  const area = document.getElementById('asyncQuestionArea');
+  area.innerHTML = '';
+  asyncAnswers = new Array(qs.length).fill(null);
+  qs.forEach((q,i) => {
+    const div = document.createElement('div');
+    div.className = 'video-q-item' + (i===0?' active':'');
+    div.id = 'aq_'+i;
+    div.innerHTML = `
+      <div class="flex-between mb-16">
+        <span class="muted">Вопрос ${i+1} из ${qs.length}</span>
+        ${asyncAnswers[i]?'<span class="tag tag-green">✓ Записан</span>':''}
+      </div>
+      <div class="q-text">${q}</div>
+      <video class="video-preview" id="vp_${i}" autoplay muted playsinline></video>
+      <div class="rec-controls">
+        <button class="btn btn-primary btn-sm" id="btnStartRec_${i}" onclick="startRec(${i})">⏺ Записать</button>
+        <button class="btn btn-outline btn-sm" id="btnStopRec_${i}" onclick="stopRec(${i})" style="display:none;">⏹ Стоп</button>
+        <button class="btn btn-outline btn-sm" id="btnReplay_${i}" onclick="replay(${i})" style="display:none;">▶ Просмотр</button>
+        <span class="rec-indicator" id="recInd_${i}" style="display:none;"><span class="rec-dot"></span>REC</span>
+      </div>
+      <div style="margin-top:12px;text-align:right;">
+        ${i<qs.length-1
+          ? `<button class="btn btn-primary btn-sm" onclick="nextQ(${i})">Следующий вопрос →</button>`
+          : `<button class="btn btn-green btn-sm" onclick="finishAsync()">Завершить запись ✓</button>`
+        }
+      </div>
+    `;
+    area.appendChild(div);
+  });
+}
+
+async function startRec(i) {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+    document.getElementById('vp_'+i).srcObject = stream;
+    recordedChunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = e => { if(e.data.size>0) recordedChunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(recordedChunks, {type:'video/webm'});
+      asyncAnswers[i] = URL.createObjectURL(blob);
+      document.getElementById('btnReplay_'+i).style.display='inline-flex';
+      document.getElementById('vp_'+i).srcObject = null;
+      document.getElementById('vp_'+i).src = asyncAnswers[i];
+      stream.getTracks().forEach(t=>t.stop());
+      showToast('✅ Ответ записан');
+    };
+    mediaRecorder.start();
+    document.getElementById('btnStartRec_'+i).style.display='none';
+    document.getElementById('btnStopRec_'+i).style.display='inline-flex';
+    document.getElementById('recInd_'+i).style.display='inline-flex';
+  } catch(e) {
+    showToast('⚠️ Нет доступа к камере: '+e.message);
+  }
+}
+function stopRec(i) {
+  if(mediaRecorder && mediaRecorder.state!=='inactive') mediaRecorder.stop();
+  document.getElementById('btnStopRec_'+i).style.display='none';
+  document.getElementById('btnStartRec_'+i).style.display='inline-flex';
+  document.getElementById('btnStartRec_'+i).textContent='🔄 Переснять';
+  document.getElementById('recInd_'+i).style.display='none';
+}
+function replay(i) {
+  const v = document.getElementById('vp_'+i);
+  v.muted = false;
+  v.play();
+}
+function nextQ(i) {
+  document.getElementById('aq_'+i).classList.remove('active');
+  const next = document.getElementById('aq_'+(i+1));
+  if(next) { next.classList.add('active'); next.scrollIntoView({behavior:'smooth'}); }
+}
+function finishAsync() {
+  document.getElementById('asyncQuestionArea').style.display='none';
+  document.getElementById('asyncDone').style.display='block';
+  showToast('🎉 Все ответы сохранены');
+  storage.set('asyncAnswerCount', asyncAnswers.filter(Boolean).length);
+}
+
+// ─── Recruiter data ──────────────────────────────────────────────
+const CANDIDATES = [
+  { name:'Бекзат Джаксыбеков', score:92, source:'LinkedIn', exp:9, certs:['IWCF','IADC WellSharp','H₂S'], stage:'Тех. интервью', flag:'green', docs:7, refs:2, daysToExp:45 },
+  { name:'Андрей Коваленко',    score:88, source:'hh.kz',   exp:11, certs:['IWCF','HUET'],             stage:'Проверка референсов', flag:'yellow', docs:6, refs:1, daysToExp:12 },
+  { name:'Серик Нурланов',      score:75, source:'LinkedIn', exp:7,  certs:['IADC WellSharp'],          stage:'Скрининг', flag:'green', docs:5, refs:0, daysToExp:90 },
+  { name:'Дмитрий Павлов',      score:61, source:'hh.kz',   exp:5,  certs:['H₂S'],                    stage:'Скрининг', flag:'red', docs:3, refs:1, daysToExp:-5 },
+  { name:'Тимур Ахметов',       score:95, source:'LinkedIn', exp:14, certs:['IWCF','IADC WellSharp','H₂S','HUET'], stage:'Финальный оффер', flag:'green', docs:8, refs:3, daysToExp:180 },
+];
+
+const FUNNEL_STAGES = [
+  { num:1, title:'Скрининг резюме и автопарсинг', tools:'LinkedIn Recruiter, hh.kz, фильтр по ключевым словам', total:120, active:48, color:'#3498db' },
+  { num:2, title:'Проверка опыта и уровня English', tools:'Телефонный скрининг, онлайн-тест English', total:48, active:22, color:'#27ae60' },
+  { num:3, title:'Техническое интервью', tools:'Zoom/Teams, технические вопросы по бурению', total:22, active:14, color:'#f5a623' },
+  { num:4, title:'Проверка референсов и документов', tools:'Звонок рекомендателям, DrillSearch Document Checker', total:14, active:8, color:'#e94560' },
+  { num:5, title:'Финальное собеседование и оффер', tools:'Видеоконференция с нанимающим менеджером', total:8, active:2, color:'#8e44ad' },
+];
+
+function renderRecruiterData() {
+  renderCandidateTable();
+  renderFunnel();
+  renderDocTable();
+  renderInterviewPanel();
+}
+
+function renderCandidateTable() {
+  const tbody = document.getElementById('candidateTbody');
+  tbody.innerHTML = '';
+  CANDIDATES.forEach((c,i) => {
+    const scoreClass = c.score>=85?'score-high':c.score>=70?'score-mid':'score-low';
+    const certTags = c.certs.map(ct=>`<span class="tag tag-blue">${ct}</span>`).join('');
+    const stageTag = `<span class="tag tag-gray">${c.stage}</span>`;
+    tbody.innerHTML += `
+      <tr>
+        <td><div class="score-circle ${scoreClass}">${c.score}</div></td>
+        <td><strong>${c.name}</strong></td>
+        <td><span class="tag ${c.source==='LinkedIn'?'tag-blue':'tag-yellow'}">${c.source}</span></td>
+        <td>${c.exp} лет</td>
+        <td>${certTags}</td>
+        <td>${stageTag}</td>
+        <td><button class="btn btn-outline btn-sm" onclick="promoteCandidate(${i})">Продвинуть</button></td>
+      </tr>
+    `;
+  });
+}
+
+function promoteCandidate(i) {
+  const stages = ['Скрининг','Проверка опыта','Тех. интервью','Проверка референсов','Финальный оффер'];
+  const curr = CANDIDATES[i].stage;
+  const idx = stages.indexOf(curr);
+  if(idx < stages.length-1) {
+    CANDIDATES[i].stage = stages[idx+1];
+    renderCandidateTable();
+    showToast('⬆️ ' + CANDIDATES[i].name + ' → ' + CANDIDATES[i].stage);
+  } else {
+    showToast('✅ Кандидат уже на финальном этапе');
+  }
+}
+
+let demoCount = 0;
+const demoNames = ['Нурлан Сейткали','Владимир Тимошенко','Азамат Байгожин'];
+function addDemoCandidate() {
+  if(demoCount>=demoNames.length) { showToast('Больше демо-кандидатов нет'); return; }
+  CANDIDATES.push({ name:demoNames[demoCount++], score:Math.floor(60+Math.random()*35), source:Math.random()>.5?'LinkedIn':'hh.kz', exp:Math.floor(5+Math.random()*10), certs:['IWCF'], stage:'Скрининг', flag:'green', docs:4, refs:1, daysToExp:60 });
+  renderCandidateTable();
+  showToast('➕ Кандидат добавлен из поиска');
+}
+
+function renderFunnel() {
+  const track = document.getElementById('funnelTrack');
+  const summary = document.getElementById('funnelSummary');
+  track.innerHTML = '';
+  summary.innerHTML = '';
+  FUNNEL_STAGES.forEach(s => {
+    const pct = Math.round(s.active/FUNNEL_STAGES[0].total*100);
+    const div = document.createElement('div');
+    div.className = 'funnel-stage';
+    div.setAttribute('data-num', s.num);
+    div.innerHTML = `
+      <div class="funnel-stage-title">${s.title}</div>
+      <div class="funnel-tools">🔧 ${s.tools}</div>
+      <div class="conversion-row">
+        <div class="conversion-bar"><div class="conversion-fill" style="width:${pct}%;background:${s.color}"></div></div>
+        <span class="conversion-label" style="color:${s.color}">${s.active}</span>
+      </div>
+    `;
+    track.appendChild(div);
+    summary.innerHTML += `<tr><td>${s.num}. ${s.title.split(' и')[0]}</td><td>${s.total}</td><td>${s.active}</td><td>${pct}%</td></tr>`;
+  });
+}
+
+function renderDocTable(filter='all') {
+  const tbody = document.getElementById('docTableBody');
+  tbody.innerHTML = '';
+  CANDIDATES.forEach(c => {
+    const pct = Math.round(c.docs/8*100);
+    const statusClass = c.daysToExp<0?'status-exp':c.docs>=7?'status-full':'status-partial';
+    const statusText = c.daysToExp<0?'⚠️ Просрочен':c.docs>=7?'✅ Полный':'📋 Неполный';
+    const flagClass = c.daysToExp<0?'flag-red':c.daysToExp<30?'flag-yellow':'flag-green';
+    const flagText = c.daysToExp<0?`Просрочен ${Math.abs(c.daysToExp)}д`:c.daysToExp<30?`${c.daysToExp}д до истечения`:'OK';
+
+    if(filter==='full' && statusText!=='✅ Полный') return;
+    if(filter==='partial' && statusText!=='📋 Неполный') return;
+    if(filter==='exp' && c.daysToExp>=30) return;
+
+    tbody.innerHTML += `
+      <tr>
+        <td><strong>${c.name}</strong></td>
+        <td>${c.docs}/8</td>
+        <td>
+          <div class="progress-bar" style="width:120px;">
+            <div class="progress-fill ${pct>=85?'green':pct>=60?'yellow':'red'}" style="width:${pct}%"></div>
+          </div>
+          <span class="muted" style="font-size:.78rem;">${pct}%</span>
+        </td>
+        <td>📨 ${c.refs}</td>
+        <td class="${flagClass}">${flagText}</td>
+        <td><span class="status-pill ${statusClass}">${statusText}</span></td>
+        <td><button class="btn btn-outline btn-sm" onclick="showToast('📋 Открыт пакет: ${c.name}')">Открыть</button></td>
+      </tr>
+    `;
+  });
+  if(!tbody.innerHTML) tbody.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">Нет кандидатов в этой категории</td></tr>';
+}
+
+function filterDocs(f) { renderDocTable(f); }
+
+// ─── Interview (recruiter) ─────────────────────────────────────
+let slots = [
+  {date:'2026-07-07',time:'10:00'},
+  {date:'2026-07-08',time:'14:00'},
+];
+let asyncQs = [
+  'Расскажите о самой сложной ситуации потери циркуляции, которую вы решали на скважине.',
+  'Как вы координируете работу буровой бригады при нештатной ситуации H₂S?',
+  'Опишите ваш опыт работы с системой управления бурением (MWD/LWD).',
+];
+
+function renderInterviewPanel() {
+  renderSlotEditor();
+  renderAsyncQEditor();
+  renderInterviewStatus();
+}
+
+function renderSlotEditor() {
+  const el = document.getElementById('slotEditorList');
+  el.innerHTML = '';
+  slots.forEach((s,i) => {
+    el.innerHTML += `
+      <div class="flex gap-8 mb-16" style="align-items:center;">
+        <input type="date" value="${s.date}" onchange="slots[${i}].date=this.value" style="flex:1;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;">
+        <input type="time" value="${s.time}" onchange="slots[${i}].time=this.value" style="width:100px;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;">
+        <button onclick="removeSlot(${i})" style="background:none;border:none;cursor:pointer;color:var(--red);font-size:1.2rem;">✕</button>
+      </div>
+    `;
+  });
+}
+
+function addSlot() {
+  slots.push({date:'2026-07-10',time:'09:00'});
+  renderSlotEditor();
+}
+function removeSlot(i) {
+  slots.splice(i,1);
+  renderSlotEditor();
+}
+function saveSlots() {
+  const link = document.getElementById('rMeetLink').value;
+  const platform = document.getElementById('rPlatform').value;
+  const saved = slots.map(s=>({...s, platform, link}));
+  storage.set('recruiterSlots', saved);
+  showToast('✅ Слоты сохранены ('+slots.length+' шт.)');
+}
+
+function renderAsyncQEditor() {
+  const el = document.getElementById('asyncQEditor');
+  el.innerHTML = '';
+  asyncQs.forEach((q,i) => {
+    el.innerHTML += `
+      <div class="flex gap-8 mb-16" style="align-items:flex-start;">
+        <textarea rows="2" style="flex:1;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:.88rem;resize:vertical;" onchange="asyncQs[${i}]=this.value">${q}</textarea>
+        <button onclick="removeQ(${i})" style="background:none;border:none;cursor:pointer;color:var(--red);font-size:1.2rem;margin-top:4px;">✕</button>
+      </div>
+    `;
+  });
+}
+function addAsyncQ() {
+  asyncQs.push('');
+  renderAsyncQEditor();
+}
+function removeQ(i) {
+  asyncQs.splice(i,1);
+  renderAsyncQEditor();
+}
+function saveAsyncQs() {
+  storage.set('asyncQuestions', [...asyncQs]);
+  showToast('✅ Вопросы сохранены ('+asyncQs.length+' шт.)');
+}
+
+function renderInterviewStatus() {
+  const tbody = document.getElementById('interviewStatusBody');
+  tbody.innerHTML = '';
+  const data = [
+    { name:'Бекзат Джаксыбеков', fmt:'Живое', status:'Слот выбран', detail:'07.07.2026 10:00' },
+    { name:'Андрей Коваленко',   fmt:'Живое', status:'Ожидает выбора', detail:'—' },
+    { name:'Тимур Ахметов',      fmt:'Видео',  status:'Завершено',  detail:'3/3 ответов' },
+    { name:'Серик Нурланов',     fmt:'Видео',  status:'В процессе', detail:'1/3 ответов' },
+  ];
+  const statusTag = {'Слот выбран':'tag-green','Завершено':'tag-green','В процессе':'tag-yellow','Ожидает выбора':'tag-gray'};
+  data.forEach(d => {
+    tbody.innerHTML += `
+      <tr>
+        <td><strong>${d.name}</strong></td>
+        <td><span class="tag ${d.fmt==='Живое'?'tag-blue':'tag-yellow'}">${d.fmt}</span></td>
+        <td><span class="tag ${statusTag[d.status]||'tag-gray'}">${d.status}</span></td>
+        <td>${d.detail}</td>
+        <td><button class="btn btn-outline btn-sm" onclick="showToast('Детали: ${d.name}')">Детали</button></td>
+      </tr>
+    `;
+  });
+}
+
+// ─── Search query generator ──────────────────────────────────────
+function updateExpVal() {
+  const v = document.getElementById('cExpRange').value;
+  document.getElementById('expValDisplay').textContent = v;
+  document.getElementById('expValR').textContent = v;
+}
+
+function getSelectedChips(groupId) {
+  return [...document.querySelectorAll('#'+groupId+' .check-chip.selected')].map(el=>el.textContent);
+}
+
+function generateQueries() {
+  const pos = document.getElementById('cPosition').value;
+  const exp = document.getElementById('cExpRange').value;
+  const eng = document.getElementById('cEnglish').value;
+  const fields = getSelectedChips('rkFields');
+  const certs = getSelectedChips('certGroup');
+  const fieldType = document.getElementById('cField').value;
+
+  const fieldStr = fields.length ? fields.map(f=>`"${f}"`).join(' OR ') : '"Kazakhstan"';
+  const certStr = certs.length ? certs.map(c=>`"${c}"`).join(' OR ') : '';
+  const fieldTypeStr = fieldType==='Onshore (наземное)'?'"onshore"':fieldType==='Offshore (морское)'?'"offshore"':'';
+
+  const li = `"${pos}" AND (${fieldStr}) AND ("${eng.split(' ')[0]}" OR "B2" OR "C1") ${certStr?'AND ('+certStr+')':''} ${fieldTypeStr} AND experience:${exp}+`;
+  const hh = `(${pos}) ${fields.map(f=>f).join(' ')} ${certs.join(' ')} опыт от ${exp} лет`;
+
+  document.getElementById('queryLinkedIn').textContent = li.trim();
+  document.getElementById('queryHH').textContent = hh.trim();
+  showToast('⚡ Запросы сгенерированы');
+}
+
+function copyQuery(id) {
+  const text = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(text).then(()=>showToast('📋 Скопировано в буфер обмена')).catch(()=>showToast('⚠️ Не удалось скопировать'));
+}
+
+function toggleChip(el) { el.classList.toggle('selected'); }
+
+// ─── Init ────────────────────────────────────────────────────────
+generateQueries();
+</script>
+</body>
+</html>
